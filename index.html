@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>アリーナ対戦記録</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700;800&display=swap">
 <style>
 :root{--bg:#edf0f6;--card:#fff;--ink:#17213a;--sub:#66708a;--line:#d5dae6;--me:#2456c8;--foe:#bd3b32;--full:#12805c;--fullbg:#d3f0e3;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101727;--card:#1a2338;--ink:#e8ecf6;--sub:#9aa5c0;--line:#303b56;--me:#7da2ff;--foe:#ff8c80;--full:#62d6a8;--fullbg:#173f35;color-scheme:dark}}
@@ -165,6 +164,22 @@ details h2,#hbox h2{font-size:16px;margin:16px 0 8px}
 .foot{text-align:center;font-size:13px;margin-top:24px}.foot+.foot{margin-top:4px}
 #toast{display:inline-block;min-height:1.8em;font-size:15px}
 #msg{opacity:0;transition:opacity .6s}#msg.on{opacity:1;transition:none}
+/* 参考サイトの配色と文字 */
+:root:root:root{--bg:light-dark(#eef3f8,#0b1624);--card:light-dark(#fff,#132338);--ink:light-dark(#0e2a47,#e6f0fa);--sub:light-dark(#56708a,#93abc3);--line:light-dark(#c9d8e6,#2a425e);--cy:light-dark(#0091c2,#4fd0ff);--am:light-dark(#e0338a,#ff77c8);--me:var(--cy);--foe:var(--am)}
+body{font:15px/1.5 system-ui,sans-serif}
+h1{font-size:20px;font-weight:700;margin:20px 0 4px}
+#subt{margin:0 0 12px;font-size:13px;color:var(--sub)}
+button,.pick,button.el,.pick .el,.el button,.filebtn{font-weight:400!important}
+button{padding:8px}
+#lang button{font-size:13px;padding:4px 8px}
+#th button,#hb{font-size:15px;padding:8px}
+button.clr,button.deb{font-size:13px;padding:4px 8px}
+button.primary{background:var(--card);color:var(--ink);border:2px solid var(--cy);font-weight:700!important;padding:8px 24px}
+#tabs button.on{background:var(--cy);border-color:var(--cy);color:var(--card)}
+#rlist button{padding:3px 2px}
+#rlist button.star{padding:2px 0}
+#opp{font-size:13px;padding:4px}
+#opph{width:52px;font-size:13px;padding:4px 0}
 </style>
 </head>
 <body>
@@ -173,6 +188,7 @@ details h2,#hbox h2{font-size:16px;margin:16px 0 8px}
 <div class="row"><button id="hb">？ ヘルプ</button><span id="th"><button value="light">☀ <span>ライト</span></button> <button value="dark">🌙 <span>ダーク</span></button></span></div>
 <dialog id="help" aria-label="ヘルプ"></dialog>
 <h1>アリーナ対戦記録</h1>
+<p id="subt">あなたの日々の対戦記録を管理しましょう</p>
 <section class="row">
 <input type="date" id="date" aria-label="対戦日">
 <select id="result" aria-label="結果"><option>勝利</option><option>敗北</option></select>
@@ -180,7 +196,7 @@ details h2,#hbox h2{font-size:16px;margin:16px 0 8px}
 <input id="memo" placeholder="メモ" aria-label="メモ" style="flex:1">
 </section>
 <div id="teams"></div>
-<p class="row"><button class="primary" id="save" disabled>記録を保存</button><button id="new">新規入力</button><button id="sample">見本を入力</button><span id="msg" role="status">読み込み中…</span></p>
+<p class="row"><button class="primary" id="save" disabled>記録を保存</button><button id="new">新規入力</button><span id="msg" role="status">読み込み中…</span></p>
 <section><details id="search"><summary><b>検索</b></summary><div id="sq"></div><p class="sub" id="scount" role="status"></p><div id="slist"></div></details></section>
 <section><details id="hbox"><summary><b>対戦履歴</b> <span id="count" class="sub"></span></summary><div id="list"></div>
 <h2>エクスポート・インポート</h2><button id="hcopy" disabled>CSVコピー</button> <span id="hcm" class="fade" role="status"></span>
@@ -518,7 +534,6 @@ $('pb').onclick=()=>{
 };
 $('teams').onchange=$('teams').oninput=calc;
 $('new').onclick=reset;
-$('sample').onclick=()=>{editing=null;$('save').textContent='記録を保存';fill({date:'2026-10-31',result:'勝利',opp:'SAMPLE',foe:['モラン','ノア','ネオネオン','スターアニス','ナユタ'],me:['ナユタ','クラウン','スターアニス','セイレーン','リバーレリオ']})};
 const FILTERS=[['レア度',['SSR','SR','R']],['武器種',['SR','RL','AR','SG','SMG','MG']],['戦闘タイプ',['火力','防御','支援']],['属性',['火','水','風','電','鉄']]];
 let target=null;
 for(const [title,vals] of FILTERS){
@@ -597,7 +612,8 @@ init().catch(()=>{$('msg').textContent='保存データを読み込めません�
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const DICT=`アリーナ対戦記録|Arena Match Log|아레나 전적 기록|竞技场对战记录|競技場對戰紀錄
+const DICT=`あなたの日々の対戦記録を管理しましょう|Keep track of your daily arena matches|매일의 대전 기록을 관리해 보세요|管理你的每日对战记录吧|管理你的每日對戰紀錄吧
+アリーナ対戦記録|Arena Match Log|아레나 전적 기록|竞技场对战记录|競技場對戰紀錄
 防衛側|Defense|방어 측|防守方|防守方
 攻撃側|Attack|공격 측|进攻方|進攻方
 合計|Total|합계|合计|合計

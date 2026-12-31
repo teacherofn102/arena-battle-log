@@ -180,6 +180,18 @@ button.primary{background:var(--card);color:var(--ink);border:2px solid var(--cy
 #rlist button.star{padding:2px 0}
 #opp{font-size:13px;padding:4px}
 #opph{width:52px;font-size:13px;padding:4px 0}
+/* ボタンの高さ: 大44 / 中32 / 小28 */
+button{height:44px!important;padding-top:0!important;padding-bottom:0!important}
+#lang button,#th button,#hb,button.clr,button.deb,#tabs button{height:32px!important}
+#rlist button,.item button,#em{height:28px!important}
+.pick,.pick.cu,.sgrid .pick,#opp,#opph,#result{height:32px!important;min-height:32px!important;padding-top:0!important;padding-bottom:0!important}
+#cgrid .ci{width:36px;height:36px}
+button,button *,.pick,.pick *{font-weight:400!important}
+button.primary{border-width:1px;font-weight:400!important}
+#rlist button.star{border:1px solid var(--cy)}
+#toast{position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;border:0;z-index:60;background:#000b;color:#fff;padding:14px 20px;border-radius:10px;width:max-content;max-width:85vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;overflow:hidden}
+#toast.on{opacity:1;transition:none}
+dialog,#plist{overscroll-behavior:contain}
 </style>
 </head>
 <body>
@@ -196,25 +208,26 @@ button.primary{background:var(--card);color:var(--ink);border:2px solid var(--cy
 <input id="memo" placeholder="メモ" aria-label="メモ" style="flex:1">
 </section>
 <div id="teams"></div>
-<p class="row"><button class="primary" id="save" disabled>記録を保存</button><button id="new">新規入力</button><span id="msg" role="status">読み込み中…</span></p>
+<p class="row"><button class="primary" id="save" disabled>記録を保存</button><button id="new">新規入力</button></p>
 <section><details id="search"><summary><b>検索</b></summary><div id="sq"></div><p class="sub" id="scount" role="status"></p><div id="slist"></div></details></section>
 <section><details id="hbox"><summary><b>対戦履歴</b> <span id="count" class="sub"></span></summary><div id="list"></div>
-<h2>エクスポート・インポート</h2><button id="hcopy" disabled>CSVコピー</button> <span id="hcm" class="fade" role="status"></span>
+<h2>エクスポート・インポート</h2><button id="hcopy" disabled>CSVコピー</button>
 <p><textarea id="hpt" class="paste" rows="5" placeholder="CSVをここに貼り付け" aria-label="対戦履歴のCSV"></textarea></p>
-<button id="hpb" disabled>読み込む</button> <span id="hir" class="fade" role="status"></span><div id="himp"></div></details></section>
+<button id="hpb" disabled>読み込む</button><div id="himp"></div></details></section>
 <section><details id="rbox"><summary><b>ニケリスト</b></summary>
 <p><button id="cadd" disabled>追加</button> <span class="sub" id="rcount"></span></p>
 <table id="rlist"></table>
 <h2>エクスポート・インポート</h2>
-<button id="copy">CSVコピー</button> <span id="cm" class="fade" role="status"></span>
+<button id="copy">CSVコピー</button>
 <p><textarea id="pt" rows="5" placeholder="CSVをここに貼り付け" aria-label="CSVをここに貼り付け"></textarea></p>
-<button id="pb" disabled>読み込む</button> <span id="ir" class="fade" role="status"></span><div id="imp"></div></details></section>
+<button id="pb" disabled>読み込む</button><div id="imp"></div></details></section>
 
-<p class="foot"><span id="toast" class="fade" role="status"></span><br><span>お問い合わせ</span>: <button id="em">teacher.of.n102@gmail.com</button></p><p class="foot sub" id="ac" hidden><span>累計アクセス数</span>: <span id="acn"></span></p>
+<p class="foot"><span>お問い合わせ</span>: <button id="em">teacher.of.n102@gmail.com</button></p><p class="foot sub" id="ac" hidden><span>累計アクセス数</span>: <span id="acn"></span></p>
 </main>
+<div id="toast" popover="manual" role="status"></div>
 <dialog id="cdlg" aria-label="キューブ選択"><div id="cgrid"></div><p><button id="cclose">閉じる</button></p></dialog>
 <dialog id="edit" aria-label="ニケ編集"><p><label>名前 <input id="ename"></label></p><div id="eradios"></div><div id="evals"></div>
-<p id="emsg" class="sub" role="alert"></p><div class="row"><button class="primary" id="esave">保存</button><button id="eclose">閉じる</button></div></dialog>
+<div class="row"><button class="primary" id="esave">保存</button><button id="eclose">閉じる</button></div></dialog>
 <dialog id="dlg" aria-label="ニケ選択"><details id="fbox"><summary>フィルタ</summary><div id="filters"></div><p style="text-align:center"><button id="preset">クリア</button></p></details><div id="tabs" role="tablist"></div><div class="sub" id="pcount"></div><div id="plist"></div>
 <div class="row"><button id="pnone">選択を外す</button><button id="pclose">閉じる</button></div></dialog>
 <script>
@@ -309,6 +322,14 @@ const cubeFace=v=>IMG[v]?el('img',{src:IMG[v],alt:cubeName(v),className:'ci'}):e
 let debuff='';
 const debuffOf=m=>{if(m.debuff!==undefined)return m.debuff;const p=Number(m.power),a=Number(m.apower);return p&&a?(a<p*.846?'me':a>p*1.182?'foe':''):''};
 function paintDebuff(){for(const k of ['me','foe']){const b=document.getElementById('deb'+k),on=debuff===k;b.textContent='デバフ';b.ariaPressed=String(on);b.classList.toggle('on',on)}}
+function toast(text,ms){
+  if(!text)return;
+  const t=document.getElementById('toast');
+  t.textContent=text;
+  try{t.hidePopover();t.showPopover()}catch{}
+  t.classList.add('on');clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('on'),ms||(text.length>20?3000:1800));
+}
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -385,7 +406,7 @@ function item(m){
     const del=el('button',{textContent:'削除'});
     del.onclick=async()=>{
       if(cf!==del){cf=del;del.textContent='確定';del.className='cf';return}
-      try{await store.remove('matches',m.id);matches=matches.filter(x=>x!==m);if(m.pack)await writePack(m.pack);if(editing===m.id)reset();render()}catch{$('msg').textContent='削除できませんでした。もう一度お試しください。'}
+      try{await store.remove('matches',m.id);matches=matches.filter(x=>x!==m);if(m.pack)await writePack(m.pack);if(editing===m.id)reset();render()}catch{toast('削除できませんでした。もう一度お試しください。')}
     };
     const open=el('button',{textContent:'開く'});
     open.onclick=()=>{editing=m.id;fill(m);$('save').textContent='上書き保存';scrollTo(0,0)};
@@ -431,7 +452,7 @@ async function init(){
   for(const n of (await store.load('stars'))[0]?.names||[])stars.add(n);
   options();calc();render();
   $('save').disabled=$('cadd').disabled=$('pb').disabled=$('hcopy').disabled=$('hpb').disabled=false;renderRoster();
-  $('msg').textContent=db&&user?'':'このブラウザ内にのみ保存します。';
+  toast(db&&user?'':'このブラウザ内にのみ保存します。');
 }
 
 $('save').onclick=async()=>{
@@ -440,11 +461,11 @@ $('save').onclick=async()=>{
   m.debuff=debuff;
   for(const k of ['me','foe'])m[k]=slots(k).map(s=>s.value);
   m.cube=[1,2,3,4,5].map(i=>$('cube'+i).value);
-  if(!m.date||!m.result||[...m.me,...m.foe].includes('')){$('msg').textContent='対戦日・戦闘結果と、両編成の5体すべてを選んでください。';return}
+  if(!m.date||!m.result||[...m.me,...m.foe].includes('')){toast('対戦日・戦闘結果と、両編成の5体すべてを選んでください。');return}
   const id=editing||'m'+Date.now();
   $('save').disabled=true;
-  try{const old=matches.find(x=>x.id===id);await store.put('matches',id,m);matches=[...matches.filter(x=>x.id!==id),{...m,id}];if(old?.pack)await writePack(old.pack);reset();render();$('msg').textContent='保存しました。'}
-  catch{$('msg').textContent='保存できませんでした。もう一度お試しください。'}
+  try{const old=matches.find(x=>x.id===id);await store.put('matches',id,m);matches=[...matches.filter(x=>x.id!==id),{...m,id}];if(old?.pack)await writePack(old.pack);reset();render();toast('保存しました。')}
+  catch{toast('保存できませんでした。もう一度お試しください。')}
   $('save').disabled=false;
 };
 const CSVHEAD='★,レア度,名前,バースト段階,武器種,戦闘タイプ,属性,2RL,2.5RL,3RL,3.5RL,4RL';
@@ -467,8 +488,7 @@ function parseCSV(text){
 }
 function apply(list){for(const c of list){chars[c.name]=c.values;info[c.name]=c.info;if(c.star)stars[c.star==='1'?'add':'delete'](c.name)}}
 const timers={},stars=new Set();
-const saveStars=()=>store.put('stars','all',{names:[...stars]}).catch(()=>{$('msg').textContent='★を保存できませんでした。'});
-function flash(id,text,ms=1500){const e=$(id);e.textContent=text;e.classList.add('on');clearTimeout(timers[id]);timers[id]=setTimeout(()=>e.classList.remove('on'),ms)}
+const saveStars=()=>store.put('stars','all',{names:[...stars]}).catch(()=>{toast('★を保存できませんでした。')});
 let cf=null,editName=null,selName=null;
 function renderRoster(){
   cf=null;
@@ -494,12 +514,12 @@ function refresh(){options();calc();renderRoster()}
 async function commit(undo){
   refresh();
   try{await store.put('roster','all',{csv:toCSV()});return true}
-  catch{undo?.();refresh();$('msg').textContent='ニケリストを保存できませんでした。';return false}
+  catch{undo?.();refresh();toast('ニケリストを保存できませんでした。');return false}
 }
 for(const [i,[title,vals]] of RADIOS.entries())$('eradios')[i===4?'prepend':'append'](el('fieldset',{},el('legend',{textContent:title}),...vals.map((v,j)=>el('label',{},el('input',{type:'radio',name:'r'+i,value:i?v:j+1}),el('span',{textContent:v,className:i===3?'el '+v:''})))));
 $('evals').append(...T.map((t,i)=>el('label',{},t,el('input',{id:'ev'+i,inputMode:'decimal'}))));
 function openEdit(n){
-  editName=n;$('ename').value=n||'';$('emsg').textContent='';
+  editName=n;$('ename').value=n||'';toast('');
   const a=info[n]?.split(' ')||[];
   RADIOS.forEach((x,i)=>$('eradios').querySelectorAll(`[name=r${i}]`).forEach(c=>c.checked=c.value===a[i]));
   T.forEach((t,i)=>$('ev'+i).value=chars[n]?.[i]??'');
@@ -509,9 +529,9 @@ $('cadd').onclick=()=>openEdit(null);
 $('esave').onclick=async()=>{
   const name=$('ename').value.trim(),a=RADIOS.map((x,i)=>$('eradios').querySelector(`[name=r${i}]:checked`)?.value);
   const raw=T.map((t,i)=>$('ev'+i).value.trim()),values=raw.map(Number);
-  if(!name||name.includes(',')){$('emsg').textContent='名前を入力してください（カンマは使えません）。';return}
-  if(name!==editName&&chars[name]){$('emsg').textContent='同じ名前のニケがいます。';return}
-  if(a.some(x=>!x)||raw.includes('')||values.some(x=>!Number.isFinite(x))){$('emsg').textContent='すべての項目を入力してください。';return}
+  if(!name||name.includes(',')){toast('名前を入力してください（カンマは使えません）。');return}
+  if(name!==editName&&chars[name]){toast('同じ名前のニケがいます。');return}
+  if(a.some(x=>!x)||raw.includes('')||values.some(x=>!Number.isFinite(x))){toast('すべての項目を入力してください。');return}
   const backup=[{...chars},{...info}];
   if(editName&&editName!==name){
     delete chars[editName];delete info[editName];
@@ -521,15 +541,15 @@ $('esave').onclick=async()=>{
   const ok=await commit(()=>{for(const [o,b] of [[chars,backup[0]],[info,backup[1]]]){for(const k in o)delete o[k];Object.assign(o,b)}});
   if(ok&&editName&&editName!==name&&stars.delete(editName)){stars.add(name);saveStars();renderRoster()}
 };
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(toCSV());flash('cm','コピーしました')}catch{$('pt').value=toCSV();$('pt').select();flash('cm','下の欄からコピーしてください',3000)}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(toCSV());toast('コピーしました')}catch{$('pt').value=toCSV();$('pt').select();toast('下の欄からコピーしてください',3000)}};
 let pending=null;
 $('pb').onclick=()=>{
   pending=null;$('imp').textContent='';
-  try{pending=parseCSV($('pt').value)}catch(n){flash('ir',n+'行目を読み取れません',3000);return}
-  if(!pending.length){flash('ir','読み込むデータがありません',3000);return}
+  try{pending=parseCSV($('pt').value)}catch(n){toast(n+'行目を読み取れません',3000);return}
+  if(!pending.length){toast('読み込むデータがありません',3000);return}
   $('imp').replaceChildren(el('p',{textContent:pending.length+'体を読み込みます（同じ名前は上書き）'}),
     el('button',{textContent:'読み込む',onclick:async()=>{const n=pending.length,backup=[{...chars},{...info}],oldStars=[...stars];apply(pending);$('imp').textContent='';
-      if(await commit(()=>{for(const [o,b] of [[chars,backup[0]],[info,backup[1]]]){for(const k in o)delete o[k];Object.assign(o,b)}})){saveStars();$('pt').value='';flash('ir',n+'体を読み込みました')}else{stars.clear();for(const x of oldStars)stars.add(x);renderRoster()}}}),' ',
+      if(await commit(()=>{for(const [o,b] of [[chars,backup[0]],[info,backup[1]]]){for(const k in o)delete o[k];Object.assign(o,b)}})){saveStars();$('pt').value='';toast(n+'体を読み込みました')}else{stars.clear();for(const x of oldStars)stars.add(x);renderRoster()}}}),' ',
     el('button',{textContent:'キャンセル',onclick:()=>$('imp').textContent=''}));
 };
 $('teams').onchange=$('teams').oninput=calc;
@@ -586,13 +606,13 @@ function parseHist(text){
   return out;
 }
 const hkey=m=>JSON.stringify([m.date,norm(m.result),clean(m.opp),clean(m.memo),m.foe,m.me,m.cube,debuffOf(m)]);
-$('hcopy').onclick=async()=>{try{await navigator.clipboard.writeText(histCSV());flash('hcm','コピーしました')}catch{$('hpt').value=histCSV();$('hpt').select();flash('hcm','下の欄からコピーしてください',3000)}};
+$('hcopy').onclick=async()=>{try{await navigator.clipboard.writeText(histCSV());toast('コピーしました')}catch{$('hpt').value=histCSV();$('hpt').select();toast('下の欄からコピーしてください',3000)}};
 $('hpb').onclick=()=>{
   $('himp').textContent='';let list;
-  try{list=parseHist($('hpt').value)}catch(n){flash('hir',n+'行目を読み取れません',3000);return}
+  try{list=parseHist($('hpt').value)}catch(n){toast(n+'行目を読み取れません',3000);return}
   const have={};for(const m of matches){const k=hkey(m);have[k]=(have[k]||0)+1}
   const add=list.filter(m=>{const k=hkey(m);if(have[k]){have[k]--;return false}return true});
-  if(!add.length){flash('hir',list.length?'すべて登録済みです':'読み込むデータがありません',3000);return}
+  if(!add.length){toast(list.length?'すべて登録済みです':'読み込むデータがありません',3000);return}
   const go=el('button',{textContent:'読み込む',onclick:async()=>{
     go.disabled=true;const stamp=Date.now();let n=0;
     try{
@@ -600,19 +620,34 @@ $('hpb').onclick=()=>{
         const pk='imp'+stamp+'-'+i,part=add.slice(i,i+100).map((m,j)=>({...m,id:'m'+stamp+'-'+(i+j)}));
         await store.put('packs',pk,{list:part});matches.push(...part.map(m=>({...m,pack:pk})));n+=part.length;
       }
-      $('hpt').value='';flash('hir',n+'件を読み込みました');
-    }catch{flash('hir',n+'件まで読み込みました。残りは保存できませんでした。',4000)}
+      $('hpt').value='';toast(n+'件を読み込みました');
+    }catch{toast(n+'件まで読み込みました。残りは保存できませんでした。',4000)}
     $('himp').textContent='';render();
   }});
   $('himp').replaceChildren(el('p',{textContent:`${add.length}件を読み込みます（登録済み ${list.length-add.length}件は除きます）`}),go,' ',el('button',{textContent:'キャンセル',onclick:()=>$('himp').textContent=''}));
 };
+let lockY=null;
+const lockScroll=()=>{
+  const open=!!document.querySelector('dialog[open]'),b=document.body.style;
+  if(open&&lockY===null){lockY=scrollY;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';document.documentElement.style.overflow='hidden'}
+  else if(!open&&lockY!==null){b.position=b.top=b.left=b.right='';document.documentElement.style.overflow='';scrollTo(0,lockY);lockY=null}
+};
+for(const d of document.querySelectorAll('dialog'))new MutationObserver(lockScroll).observe(d,{attributes:true,attributeFilter:['open']});
 options();reset();render();
-init().catch(()=>{$('msg').textContent='保存データを読み込めませんでした。ページを開き直してください。'});
+init().catch(()=>{toast('保存データを読み込めませんでした。ページを開き直してください。')});
 </script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const DICT=`あなたの日々の対戦記録を管理しましょう|Keep track of your daily arena matches|매일의 대전 기록을 관리해 보세요|管理你的每日对战记录吧|管理你的每日對戰紀錄吧
+const DICT=`★を保存できませんでした。|Could not save ★.|★를 저장하지 못했습니다.|无法保存★。|無法儲存★。
+ニケリストを保存できませんでした。|Could not save the Nikke list.|니케 목록을 저장하지 못했습니다.|无法保存妮姬列表。|無法儲存妮姬列表。
+削除できませんでした。もう一度お試しください。|Could not delete. Try again.|삭제하지 못했습니다. 다시 시도하세요.|删除失败，请重试。|刪除失敗，請再試一次。
+保存できませんでした。もう一度お試しください。|Could not save. Try again.|저장하지 못했습니다. 다시 시도하세요.|保存失败，请重试。|儲存失敗，請再試一次。
+保存データを読み込めませんでした。ページを開き直してください。|Could not load data. Reload the page.|데이터를 불러오지 못했습니다. 새로고침하세요.|数据读取失败，请刷新页面。|資料讀取失敗，請重新整理。
+名前を入力してください（カンマは使えません）。|Enter a name (no commas).|이름을 입력하세요 (쉼표 불가).|请输入名称（不能含逗号）。|請輸入名稱（不可含逗號）。
+同じ名前のニケがいます。|That name already exists.|같은 이름의 니케가 있습니다.|已有同名妮姬。|已有同名妮姬。
+すべての項目を入力してください。|Fill in every field.|모든 항목을 입력하세요.|请填写所有项目。|請填寫所有項目。
+あなたの日々の対戦記録を管理しましょう|Keep track of your daily arena matches|매일의 대전 기록을 관리해 보세요|管理你的每日对战记录吧|管理你的每日對戰紀錄吧
 アリーナ対戦記録|Arena Match Log|아레나 전적 기록|竞技场对战记录|競技場對戰紀錄
 防衛側|Defense|방어 측|防守方|防守方
 攻撃側|Attack|공격 측|进攻方|進攻方
@@ -727,15 +762,12 @@ $('hb').onclick=()=>$('help').showModal();
 $('help').onclick=e=>{if(e.target===$('help')){const b=$('help').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('help').close()}};
 function setTheme(t){document.documentElement.dataset.theme=t;for(const b of $('th').querySelectorAll('button'))b.ariaPressed=String(b.value===t)}
 $('th').onclick=e=>{const b=e.target.closest('button');if(b){setTheme(b.value);set('theme',b.value)}};
-let timer;
-const fade=(el,ms)=>{el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),ms)};
-new MutationObserver(()=>{const m=$('msg');if(m.textContent)fade(m,m.textContent.length>20?3000:1500)}).observe($('msg'),{childList:true});
-$('em').onclick=async()=>{const v=$('em').textContent;try{await navigator.clipboard.writeText(v)}catch{const i=document.createElement('textarea');i.value=v;document.body.append(i);i.select();const ok=document.execCommand('copy');i.remove();if(!ok)return}$('toast').textContent='コピーしました';fade($('toast'),1500)};
+$('em').onclick=async()=>{const v=$('em').textContent;try{await navigator.clipboard.writeText(v)}catch{const i=document.createElement('textarea');i.value=v;document.body.append(i);i.select();const ok=document.execCommand('copy');i.remove();if(!ok)return}toast('コピーしました')};
 setTheme(get('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 setLang(li);
 if(location.hostname.endsWith('.github.io')){
   const g=document.createElement('script');g.async=true;g.src='https://gc.zgo.at/count.js';g.dataset.goatcounter='https://teacherofn102.goatcounter.com/count';document.body.append(g);
-  fetch('https://teacherofn102.goatcounter.com/counter/'+encodeURIComponent(location.pathname)+'.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(j.count){$('acn').textContent=j.count;$('ac').hidden=false}}).catch(()=>{});
+  fetch('https://teacherofn102.goatcounter.com/counter/TOTAL.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(j.count){$('acn').textContent=j.count;$('ac').hidden=false}}).catch(()=>{});
 }
 })();
 </script>

@@ -388,7 +388,7 @@ for(const n of SETS){
     const cl=table.querySelector('th.cl');if(cl){cl.colSpan=2;cl.nextElementSibling.remove()}
     set.append(el('div',{className:'sside '+k},row,table));
   }
-  set.append(el('div',{className:'row acts'},el('button',{id:'clear_'+n,className:'mid',textContent:'新規入力',onclick:()=>reset(n)}),el('button',{id:'new_'+n,className:'sv mid',textContent:'新規保存',disabled:true,onclick:()=>save(n,true)}),el('button',{id:'over_'+n,className:'sv mid',textContent:'上書保存',disabled:true,hidden:true,onclick:()=>save(n,false)})));
+  set.append(el('div',{className:'row acts'},el('button',{id:'clear_'+n,className:'mid',textContent:'新規',onclick:()=>reset(n)}),el('button',{id:'new_'+n,className:'sv mid',textContent:'保存',disabled:true,onclick:()=>save(n,true)}),el('button',{id:'over_'+n,className:'sv mid',textContent:'上書',disabled:true,hidden:true,onclick:()=>save(n,false)})));
   $('teams').append(set);
 }
 for(const [k,label] of [['foe','防衛側'],['me','攻撃側']]){
@@ -724,9 +724,8 @@ init().catch(()=>{toast('保存データを読み込めませんでした。ペ�
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const DICT=`上書保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
+const DICT=`上書|Overwrite|덮어쓰기|覆盖|覆蓋
 上書き|Overwrite|덮어쓰기|覆盖|覆蓋
-新規保存|Save as new|새로 저장|另存为新记录|另存新紀錄
 除外|Exclude|제외|排除|排除
 ★を保存できませんでした。|Could not save ★.|★를 저장하지 못했습니다.|无法保存★。|無法儲存★。
 ニケリストを保存できませんでした。|Could not save the Nikke list.|니케 목록을 저장하지 못했습니다.|无法保存妮姬列表。|無法儲存妮姬列表。
@@ -752,7 +751,7 @@ const DICT=`上書保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
 選択|Select|선택|选择|選擇
 記録を保存|Save|기록 저장|保存记录|儲存紀錄
 上書き保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
-新規入力|New|새로 입력|新建|新增
+新規|New|새로 입력|新建|新增
 見本を入力|Sample|예시 입력|填入示例|填入範例
 保存しました。|Saved.|저장했습니다.|已保存。|已儲存。
 このブラウザ内にのみ保存します。|Saved only in this browser.|이 브라우저에만 저장됩니다.|仅保存在此浏览器中。|僅儲存在此瀏覽器中。
@@ -812,11 +811,11 @@ const P=[[/^編成([123])$/,['Team $1','편성 $1','阵容$1','陣容$1']],[/^([
 [/^(\d+)行目を読み取れません$/,['Cannot read line $1','$1번째 줄을 읽을 수 없습니다','无法读取第$1行','無法讀取第$1行']],
 [/^(\d+)(?:件|体)を読み込みます.*$/,['Import $1 entries?','$1건을 가져옵니다','将导入$1条','將匯入$1筆']],
 [/^(\d+)(?:件|体)を読み込みました$/,['Imported $1','$1건을 가져왔습니다','已导入$1条','已匯入$1筆']]];
-const HELP=[['ヘルプ','閉じる','ニケを選ぶには、先にニケリストで★を付けてください。','両編成を選ぶと、バースト段階ごとのチャージ量の合計が出ます。100以上は緑です。','日付・勝敗を入れて「記録を保存」を押します。','検索では、5体まで指定して過去の対戦を探せます。','データはこのブラウザに保存されます。CSVコピーで控えを残してください。'],
+const HELP=[['ヘルプ','閉じる','ニケを選ぶには、先にニケリストで★を付けてください。','両編成を選ぶと、バースト段階ごとのチャージ量の合計が出ます。100以上は緑です。','日付・勝敗を入れて「保存」を押します。','検索では、5体まで指定して過去の対戦を探せます。','データはこのブラウザに保存されます。CSVコピーで控えを残してください。'],
 ['Help','Close','Mark Nikkes with ★ in the Nikke list before selecting them.','Pick both teams to see burst gauge totals. 100 or more is green.','Set date and result, then press Save.','Search past matches by up to 5 Nikkes per side.','Data is stored in this browser. Keep a backup with Copy CSV.'],
-['도움말','닫기','니케를 선택하려면 먼저 니케 목록에서 ★를 설정하세요.','양쪽 편성을 고르면 버스트 게이지 합계가 표시됩니다. 100 이상은 초록색입니다.','날짜와 승패를 입력하고 「기록 저장」을 누르세요.','검색에서 측마다 니케 5명까지 지정해 과거 전적을 찾을 수 있습니다.','데이터는 이 브라우저에 저장됩니다. CSV 복사로 백업하세요.'],
-['帮助','关闭','选择妮姬前，请先在妮姬列表中设置★。','选好双方阵容后显示爆裂能量合计，100以上为绿色。','填写日期和胜负后点击“保存记录”。','搜索功能每方最多指定5名妮姬。','数据保存在此浏览器中，请用“复制 CSV”备份。'],
-['說明','關閉','選擇妮姬前，請先在妮姬列表中設定★。','選好雙方陣容後顯示爆裂能量合計，100以上為綠色。','填寫日期與勝負後按「儲存紀錄」。','搜尋功能每方最多指定5名妮姬。','資料儲存在此瀏覽器中，請用「複製 CSV」備份。']];
+['도움말','닫기','니케를 선택하려면 먼저 니케 목록에서 ★를 설정하세요.','양쪽 편성을 고르면 버스트 게이지 합계가 표시됩니다. 100 이상은 초록색입니다.','날짜와 승패를 입력하고 「저장」을 누르세요.','검색에서 측마다 니케 5명까지 지정해 과거 전적을 찾을 수 있습니다.','데이터는 이 브라우저에 저장됩니다. CSV 복사로 백업하세요.'],
+['帮助','关闭','选择妮姬前，请先在妮姬列表中设置★。','选好双方阵容后显示爆裂能量合计，100以上为绿色。','填写日期和胜负后点击“保存”。','搜索功能每方最多指定5名妮姬。','数据保存在此浏览器中，请用“复制 CSV”备份。'],
+['說明','關閉','選擇妮姬前，請先在妮姬列表中設定★。','選好雙方陣容後顯示爆裂能量合計，100以上為綠色。','填寫日期與勝負後按「儲存」。','搜尋功能每方最多指定5名妮姬。','資料儲存在此瀏覽器中，請用「複製 CSV」備份。']];
 const LANG=['ja','en','ko','zh-Hans','zh-Hant'];
 const get=k=>{try{return localStorage.getItem('arena-'+k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem('arena-'+k,v)}catch{}};
 let li=LANG.indexOf(get('lang'));

@@ -24,8 +24,6 @@ td,th{border-bottom:1px solid var(--line);padding:4px}
 td select{width:100%}
 th:first-child{width:86px;white-space:nowrap}
 output{font-weight:800;font-variant-numeric:tabular-nums}
-#power,#apower{width:140px;appearance:textfield;-moz-appearance:textfield}
-#power::-webkit-inner-spin-button,#power::-webkit-outer-spin-button,#apower::-webkit-inner-spin-button,#apower::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .row h2{margin:0}
 .on{font-weight:800;border-radius:4px;padding:2px 6px}
 #atkbox.on{background:#96184f;color:#fbd5e5}
@@ -233,6 +231,18 @@ html{overflow-y:scroll}
 /* 編成のニケ選択は中サイズ、ニケ名は太字 */
 #teams .pick.cp{height:32px!important;min-height:32px!important;font-size:10px!important}
 .pick.cp span:is(.火,.水,.風,.電,.鉄),#plist button.el,#rlist td:nth-child(2) button.el,.ex button.el,.item .sub b,#ename{font-weight:700!important}
+/* 戦闘力とデバフ表示 */
+#teams .sside .row{flex-wrap:nowrap}
+#teams .sside .row h2{margin:0;font-size:14px;white-space:nowrap}
+#teams .row h2~input.pw{flex:0 0 76px;width:76px;height:24px;padding:0 4px;text-align:right}
+.dinfo{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px}
+.dtag{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--cy);border-radius:6px;font-size:13px;white-space:nowrap}
+.dtag[hidden]{display:none}
+.dtag.me{background:#96184f;color:#fbd5e5}
+.dtag.foe{background:#0d6345;color:#d3f0e3}
+.dhint{font-size:9px;line-height:1.3;color:var(--sub);word-break:keep-all;overflow-wrap:anywhere}
+#teams .result{padding-left:2px;padding-right:2px}
+#teams button.clr{padding-left:4px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -354,9 +364,22 @@ const norm=v=>({'快勝':'勝利','勝ち':'勝利','負け':'敗北'})[v]||v;
 const resClass=v=>v==='勝利'?'win':v==='敗北'?'lose':'';
 const cubeName=v=>IMG[v]?'キューブ'+Number(v.slice(4)):v;
 const cubeFace=v=>IMG[v]?el('img',{src:IMG[v],alt:cubeName(v),className:'ci'}):el('span',{textContent:v==='なし'?'—':v});
-const debuff=['','',''],editing=[null,null,null],SETS=[0,1,2];
+const debuff=['','',''],baseDebuff=['','',''],editing=[null,null,null],SETS=[0,1,2];
 const debuffOf=m=>{if(m.debuff!==undefined)return m.debuff;const p=Number(m.power),a=Number(m.apower);return p&&a?(a<p*.846?'me':a>p*1.182?'foe':''):''};
-function paintDebuff(n){for(const k of ['me','foe']){const b=$('deb'+k+'_'+n),on=debuff[n]===k;b.ariaPressed=String(on);b.classList.toggle('on',on)}}
+function paintDebuff(n){
+  const d=Number($('pwfoe_'+n).value),a=Number($('pwme_'+n).value),both=d>0&&a>0;
+  debuff[n]=both?(a*1000<d*846?'me':a*1000>d*1182?'foe':''):baseDebuff[n];
+  for(const k of ['me','foe'])$('dtag'+k+'_'+n).hidden=debuff[n]!==k;
+  const num=v=>v.toLocaleString('en-US');
+  $('dhintfoe_'+n).textContent=both&&debuff[n]!=='foe'?'デバフまであと '+num(Math.floor(d*1182/1000)+1-a):'';
+  $('dhintme_'+n).textContent=both&&debuff[n]==='me'?'デバフ解除まであと '+num(Math.ceil(d*846/1000)-a):'';
+}
+function onPower(e,n){
+  if(e.isComposing)return;
+  const v=e.target.value.normalize('NFKC').replace(/\D/g,'').slice(0,8);
+  if(v!==e.target.value)e.target.value=v;
+  baseDebuff[n]='';paintDebuff(n);
+}
 function toast(text,ms){
   if(!text)return;
   const t=document.getElementById('toast');
@@ -379,16 +402,18 @@ for(const n of SETS){
     const head=el('tr',{},el('th'),...[0,1,2,3,4].map(i=>col(i,'th',el('div',{className:'pick cp',tabIndex:0,role:'button',ariaLabel:label+(i+1)},el('span'),el('select',{id:k+(i+1)+'_'+n})))),el('th',{textContent:'合計'}));
     const body=T.map((t,r)=>el('tr',{},el('th',{textContent:t}),...[0,1,2,3,4].map(i=>{const c=col(i,'td');c.id=k+r+'_'+(i+1)+'_'+n;return c}),el('td',{id:k+'s'+r+'_'+n,className:'sum'})));
     if(k==='me')body.push(el('tr',{},el('th',{textContent:'キューブ',className:'cl'}),...[0,1,2,3,4].map(i=>col(i,'td',el('div',{className:'pick cu',tabIndex:0,role:'button'},el('span'),el('select',{id:'cube'+(i+1)+'_'+n},...CUBES.map(x=>el('option',{value:x,textContent:x,defaultSelected:x==='なし'})))))),el('td')));
-    const row=el('div',{className:'row'},el('h2',{textContent:label}));
+    const pw=el('input',{id:'pw'+k+'_'+n,className:'pw',type:'text',inputMode:'numeric',autocomplete:'off',placeholder:'戦闘力',ariaLabel:label+'の戦闘力'});
+    for(const ev of ['input','change','compositionend'])pw.addEventListener(ev,e=>onPower(e,n));
+    const row=el('div',{className:'row'},el('h2',{textContent:label}),pw,
+      el('span',{className:'dinfo'},el('span',{id:'dtag'+k+'_'+n,className:'dtag '+k,textContent:'デバフ',hidden:true}),el('span',{id:'dhint'+k+'_'+n,className:'dhint'})));
     if(k==='me')row.append(el('select',{id:'result_'+n,className:'result',ariaLabel:'結果'},el('option',{value:'勝利',textContent:'勝利'}),el('option',{value:'敗北',textContent:'敗北'})));
-    row.append(el('button',{id:'deb'+k+'_'+n,className:'deb d'+k,textContent:'デバフ',onclick:()=>{debuff[n]=debuff[n]===k?'':k;paintDebuff(n)}}),
-      el('button',{className:'clr',textContent:'クリア',onclick:()=>{slots(k,n).forEach(x=>x.value='');if(k==='me')for(let i=1;i<=5;i++)$('cube'+i+'_'+n).value='なし';calc()}}));
+    row.append(el('button',{className:'clr',textContent:'クリア',onclick:()=>{slots(k,n).forEach(x=>x.value='');if(k==='me')for(let i=1;i<=5;i++)$('cube'+i+'_'+n).value='なし';pw.value='';baseDebuff[n]='';paintDebuff(n);calc()}}));
     const table=el('table',{},head,...body);table.dataset.g=n+k;
     for(const tr of table.querySelectorAll('tr'))tr.children[1].before(tr.lastElementChild);
     const cl=table.querySelector('th.cl');if(cl){cl.colSpan=2;cl.nextElementSibling.remove()}
     set.append(el('div',{className:'sside '+k},row,table));
   }
-  set.append(el('div',{className:'row acts'},el('button',{id:'clear_'+n,className:'mid',textContent:'新規',onclick:()=>reset(n)}),el('button',{id:'new_'+n,className:'sv mid',textContent:'保存',disabled:true,onclick:()=>save(n,true)}),el('button',{id:'over_'+n,className:'sv mid',textContent:'上書',disabled:true,hidden:true,onclick:()=>save(n,false)})));
+  set.append(el('div',{className:'row acts'},el('button',{id:'clear_'+n,className:'mid',textContent:'新規入力',onclick:()=>reset(n)}),el('button',{id:'new_'+n,className:'sv mid',textContent:'新規保存',disabled:true,onclick:()=>save(n,true)}),el('button',{id:'over_'+n,className:'sv mid',textContent:'上書保存',disabled:true,hidden:true,onclick:()=>save(n,false)})));
   $('teams').append(set);
 }
 for(const [k,label] of [['foe','防衛側'],['me','攻撃側']]){
@@ -425,7 +450,8 @@ function calc(){
 }
 function fill(m,n){
   if(m.opp!==undefined)$('opp').value=m.opp;
-  debuff[n]=debuffOf(m);paintDebuff(n);
+  $('pwfoe_'+n).value=m.power||'';$('pwme_'+n).value=m.apower||'';
+  baseDebuff[n]=debuffOf(m);paintDebuff(n);
   $('result_'+n).value=norm(m.result);
   for(const k of ['me','foe'])slots(k,n).forEach((s,i)=>{const v=OLD[m[k]?.[i]]||m[k]?.[i]||'';if(v&&!chars[v])s.append(el('option',{textContent:v}));s.value=v});
   for(let i=1;i<=5;i++){const v=m.cube?.[i-1]||'なし',c=$('cube'+i+'_'+n);if(![...c.options].some(o=>o.value===v))c.append(el('option',{value:v,textContent:v}));c.value=v}
@@ -517,7 +543,7 @@ async function init(){
 }
 
 async function save(n,asNew){
-  const m={date:$('date').value,result:$('result_'+n).value,opp:$('opp').value.trim(),debuff:debuff[n]};
+  const m={date:$('date').value,result:$('result_'+n).value,opp:$('opp').value.trim(),debuff:debuff[n],power:Number($('pwfoe_'+n).value)||0,apower:Number($('pwme_'+n).value)||0};
   for(const k of ['me','foe'])m[k]=slots(k,n).map(s=>s.value);
   m.cube=[1,2,3,4,5].map(i=>$('cube'+i+'_'+n).value);
   if(!m.date||!m.result||[...m.me,...m.foe].includes('')){toast('対戦日・戦闘結果と、両編成の5体すべてを選んでください。');return}
@@ -724,8 +750,9 @@ init().catch(()=>{toast('保存データを読み込めませんでした。ペ�
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const DICT=`上書|Overwrite|덮어쓰기|覆盖|覆蓋
+const DICT=`上書保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
 上書き|Overwrite|덮어쓰기|覆盖|覆蓋
+新規保存|Save as new|새로 저장|另存为新记录|另存新紀錄
 除外|Exclude|제외|排除|排除
 ★を保存できませんでした。|Could not save ★.|★를 저장하지 못했습니다.|无法保存★。|無法儲存★。
 ニケリストを保存できませんでした。|Could not save the Nikke list.|니케 목록을 저장하지 못했습니다.|无法保存妮姬列表。|無法儲存妮姬列表。
@@ -742,6 +769,7 @@ const DICT=`上書|Overwrite|덮어쓰기|覆盖|覆蓋
 合計|Total|합계|合计|合計
 キューブ|Cube|큐브|魔方|魔方
 デバフ|Debuff|디버프|减益|減益
+戦闘力|Power|전투력|战力|戰力
 クリア|Clear|초기화|清除|清除
 勝利|Win|승리|胜利|勝利
 敗北|Loss|패배|失败|敗北
@@ -751,7 +779,7 @@ const DICT=`上書|Overwrite|덮어쓰기|覆盖|覆蓋
 選択|Select|선택|选择|選擇
 記録を保存|Save|기록 저장|保存记录|儲存紀錄
 上書き保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
-新規|New|새로 입력|新建|新增
+新規入力|New|새로 입력|新建|新增
 見本を入力|Sample|예시 입력|填入示例|填入範例
 保存しました。|Saved.|저장했습니다.|已保存。|已儲存。
 このブラウザ内にのみ保存します。|Saved only in this browser.|이 브라우저에만 저장됩니다.|仅保存在此浏览器中。|僅儲存在此瀏覽器中。
@@ -805,17 +833,19 @@ CSVをここに貼り付け|Paste CSV here|여기에 CSV 붙여넣기|在此粘�
 ライト|Light|라이트|浅色|淺色
 ダーク|Dark|다크|深色|深色`;
 const D={};for(const l of DICT.split('\n')){const [j,...v]=l.split('|');D[j.replace('\\n','\n')]=v.map(x=>x.replace('\\n','\n'))}
-const P=[[/^編成([123])$/,['Team $1','편성 $1','阵容$1','陣容$1']],[/^([123])で開く$/,['Open in $1','$1에서 열기','在$1打开','在$1開啟']],[/^(\d+)体（3RLの大きい順）$/,['$1 (3RL, high to low)','$1명 (3RL 높은 순)','$1名（按3RL从高到低）','$1名（依3RL由高到低）']],
+const P=[[/^デバフまであと ([\d,]+)$/,['To debuff: $1','디버프까지 $1','距减益还差 $1','距減益還差 $1']],
+[/^デバフ解除まであと ([\d,]+)$/,['To clear: $1','디버프 해제까지 $1','距解除还差 $1','距解除還差 $1']],
+[/^編成([123])$/,['Team $1','편성 $1','阵容$1','陣容$1']],[/^([123])で開く$/,['Open in $1','$1에서 열기','在$1打开','在$1開啟']],[/^(\d+)体（3RLの大きい順）$/,['$1 (3RL, high to low)','$1명 (3RL 높은 순)','$1名（按3RL从高到低）','$1名（依3RL由高到低）']],
 [/^(\d+)体$/,['$1 Nikkes','$1명','$1名','$1名']],
 [/^(\d+)件 (\d+)勝 (\d+)敗$/,['$1 matches, $2W $3L','$1건 $2승 $3패','$1场 $2胜 $3负','$1場 $2勝 $3敗']],
 [/^(\d+)行目を読み取れません$/,['Cannot read line $1','$1번째 줄을 읽을 수 없습니다','无法读取第$1行','無法讀取第$1行']],
 [/^(\d+)(?:件|体)を読み込みます.*$/,['Import $1 entries?','$1건을 가져옵니다','将导入$1条','將匯入$1筆']],
 [/^(\d+)(?:件|体)を読み込みました$/,['Imported $1','$1건을 가져왔습니다','已导入$1条','已匯入$1筆']]];
-const HELP=[['ヘルプ','閉じる','ニケを選ぶには、先にニケリストで★を付けてください。','両編成を選ぶと、バースト段階ごとのチャージ量の合計が出ます。100以上は緑です。','日付・勝敗を入れて「保存」を押します。','検索では、5体まで指定して過去の対戦を探せます。','データはこのブラウザに保存されます。CSVコピーで控えを残してください。'],
+const HELP=[['ヘルプ','閉じる','ニケを選ぶには、先にニケリストで★を付けてください。','両編成を選ぶと、バースト段階ごとのチャージ量の合計が出ます。100以上は緑です。','日付・勝敗を入れて「記録を保存」を押します。','検索では、5体まで指定して過去の対戦を探せます。','データはこのブラウザに保存されます。CSVコピーで控えを残してください。'],
 ['Help','Close','Mark Nikkes with ★ in the Nikke list before selecting them.','Pick both teams to see burst gauge totals. 100 or more is green.','Set date and result, then press Save.','Search past matches by up to 5 Nikkes per side.','Data is stored in this browser. Keep a backup with Copy CSV.'],
-['도움말','닫기','니케를 선택하려면 먼저 니케 목록에서 ★를 설정하세요.','양쪽 편성을 고르면 버스트 게이지 합계가 표시됩니다. 100 이상은 초록색입니다.','날짜와 승패를 입력하고 「저장」을 누르세요.','검색에서 측마다 니케 5명까지 지정해 과거 전적을 찾을 수 있습니다.','데이터는 이 브라우저에 저장됩니다. CSV 복사로 백업하세요.'],
-['帮助','关闭','选择妮姬前，请先在妮姬列表中设置★。','选好双方阵容后显示爆裂能量合计，100以上为绿色。','填写日期和胜负后点击“保存”。','搜索功能每方最多指定5名妮姬。','数据保存在此浏览器中，请用“复制 CSV”备份。'],
-['說明','關閉','選擇妮姬前，請先在妮姬列表中設定★。','選好雙方陣容後顯示爆裂能量合計，100以上為綠色。','填寫日期與勝負後按「儲存」。','搜尋功能每方最多指定5名妮姬。','資料儲存在此瀏覽器中，請用「複製 CSV」備份。']];
+['도움말','닫기','니케를 선택하려면 먼저 니케 목록에서 ★를 설정하세요.','양쪽 편성을 고르면 버스트 게이지 합계가 표시됩니다. 100 이상은 초록색입니다.','날짜와 승패를 입력하고 「기록 저장」을 누르세요.','검색에서 측마다 니케 5명까지 지정해 과거 전적을 찾을 수 있습니다.','데이터는 이 브라우저에 저장됩니다. CSV 복사로 백업하세요.'],
+['帮助','关闭','选择妮姬前，请先在妮姬列表中设置★。','选好双方阵容后显示爆裂能量合计，100以上为绿色。','填写日期和胜负后点击“保存记录”。','搜索功能每方最多指定5名妮姬。','数据保存在此浏览器中，请用“复制 CSV”备份。'],
+['說明','關閉','選擇妮姬前，請先在妮姬列表中設定★。','選好雙方陣容後顯示爆裂能量合計，100以上為綠色。','填寫日期與勝負後按「儲存紀錄」。','搜尋功能每方最多指定5名妮姬。','資料儲存在此瀏覽器中，請用「複製 CSV」備份。']];
 const LANG=['ja','en','ko','zh-Hans','zh-Hant'];
 const get=k=>{try{return localStorage.getItem('arena-'+k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem('arena-'+k,v)}catch{}};
 let li=LANG.indexOf(get('lang'));

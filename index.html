@@ -202,15 +202,6 @@ dialog>:first-child{margin-top:0}dialog>:last-child{margin-bottom:0}
 .drop{background:color-mix(in srgb,var(--cy) 25%,transparent)}
 .ex{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .ex button{font-size:10px;padding:0 2px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#clist{table-layout:fixed}
-#clist th:first-child{width:26px!important}
-#clist th:nth-child(2){width:48px}
-#clist td{padding:2px 1px}
-#clist td:nth-child(3){text-align:left;padding-left:8px!important}
-#clist .ci{display:block;margin:auto}
-#clist button.star{width:100%;height:24px!important;padding:2px 0;font-size:14px;background:none;color:light-dark(#e5e9f3,#5a6890)}
-#clist button.star.on{color:#e8a200;background:none}
-#cgrid .empty{grid-column:1/-1;min-height:96px}
 /* ニケ名は細字 */
 .el,.el *,.pick,.pick *,#plist *,#rlist td *{font-weight:400!important}
 /* 入力パネル: 新規保存・上書保存は中、ほかは小 */
@@ -273,9 +264,8 @@ html{overflow-y:scroll}
 <table id="rlist"></table>
 <h2>エクスポート・インポート</h2>
 <button id="copy">CSVコピー</button>
-<p><textarea id="pt" rows="5" placeholder="CSVをここに貼り付け" aria-label="CSVをここに貼り付け"></textarea></p>
+<p><textarea id="pt" rows="9" placeholder="★(0,1),レア度,名前,バースト段階,武器種,戦闘タイプ,属性,2RL,2.5RL,3RL,3.5RL,4RL&#10;&#10;例&#10;1,SSR,ヘビスノ,3,SR,火力,水,33.6,61.6,67.2,92.4,100.8&#10;0,SR,アニス,2,RL,防御,鉄,28.4,28.4,42.6,42.6,56.8" aria-label="CSVをここに貼り付け"></textarea></p>
 <button id="pb" disabled>読み込む</button><div id="imp"></div></details></section>
-<section><details id="cbox"><summary><b>キューブリスト</b></summary><table id="clist"></table></details></section>
 
 <p class="foot"><span>お問い合わせ</span>: <button id="em">teacher.of.n102@gmail.com</button></p><p class="foot sub" id="ac" hidden><span>累計アクセス数</span>: <span id="acn"></span></p>
 </main>
@@ -547,8 +537,7 @@ async function init(){
   matches=await store.load('matches');
   await loadPacks();
   for(const n of (await store.load('stars'))[0]?.names||[])stars.add(n);
-  for(const v of (await store.load('cubestars'))[0]?.names||[])cubeStars.add(v);
-  options();calc();render();renderCubes();
+  options();calc();render();
   document.querySelectorAll('.sv').forEach(b=>b.disabled=false);$('cadd').disabled=$('pb').disabled=$('hcopy').disabled=$('hpb').disabled=false;renderRoster();
   toast(db&&user?'':'このブラウザ内にのみ保存します。');
 }
@@ -570,7 +559,7 @@ const toCSV=()=>[CSVHEAD,...sorted().map(n=>{const a=(info[n]||'   ').split(' ')
 function parseCSV(text){
   const out=[];
   text.replace(/^\uFEFF/,'').split(/\r?\n/).forEach((line,i)=>{
-    if(!line.trim()||line.startsWith('★,'))return;
+    if(!line.trim()||/^★[,(\t]/.test(line))return;
     let c=line.split(/[,\t]/).map(x=>x.trim().replace(/^"|"$/g,''));
     if(c.length!==12)throw i+1;
     c=[...c.slice(2),c[1],c[0]];
@@ -607,15 +596,6 @@ function renderRoster(){
 }
 document.addEventListener('click',e=>{if(cf&&e.target!==cf){cf.textContent='削除';cf.className='';cf=null}},true);
 function refresh(){options();calc();renderRoster()}
-const cubeStars=new Set();
-const saveCubeStars=()=>store.put('cubestars','all',{names:[...cubeStars]}).catch(()=>{toast('★を保存できませんでした。')});
-function renderCubes(){
-  $('clist').replaceChildren(el('tr',{},el('th',{textContent:'★'}),el('th'),el('th',{textContent:'名前'})),...Object.keys(IMG).map(v=>{
-    const star=el('button',{textContent:'★',className:cubeStars.has(v)?'star on':'star',ariaLabel:cubeName(v)+'の★',ariaPressed:String(cubeStars.has(v))});
-    star.onclick=()=>{const on=!cubeStars.has(v);cubeStars[on?'add':'delete'](v);star.classList.toggle('on',on);star.ariaPressed=String(on);saveCubeStars()};
-    return el('tr',{},el('td',{},star),el('td',{},cubeFace(v)),el('td',{textContent:cubeName(v)}));
-  }));
-}
 async function commit(undo){
   refresh();
   try{await store.put('roster','all',{csv:toCSV()});return true}
@@ -680,12 +660,8 @@ function list(){
 function openPicker(e){const box=e.target.closest('.cp');if(box)showPicker(box.querySelector('select'),null)}
 function showPicker(t,ex){target=t;exSide=ex;$('filters').querySelectorAll('input').forEach(x=>x.checked=false);tab='全';paintTabs();$('fbox').open=false;list();$('dlg').showModal();$('plist').scrollTop=0}
 let cubeTarget=null;
-function paintCubeGrid(){
-  const starred=Object.keys(IMG).filter(v=>cubeStars.has(v));
-  if(!starred.length){$('cgrid').replaceChildren(el('p',{className:'empty',textContent:'★キューブがありません\nキューブリストで★キューブを設定してください'}));return}
-  $('cgrid').replaceChildren(...['なし',...starred].map(v=>el('button',{ariaLabel:v==='なし'?'なし':cubeName(v),onclick:()=>{cubeTarget.value=v;$('cdlg').close();calc()}},cubeFace(v))));
-}
-$('teams').onclick=e=>{const b=e.target.closest('.cu');if(b){cubeTarget=b.querySelector('select');paintCubeGrid();$('cdlg').showModal()}else openPicker(e)};
+$('cgrid').append(...CUBES.map(v=>el('button',{ariaLabel:v==='なし'?'なし':cubeName(v),onclick:()=>{cubeTarget.value=v;$('cdlg').close();calc()}},cubeFace(v))));
+$('teams').onclick=e=>{const b=e.target.closest('.cu');if(b){cubeTarget=b.querySelector('select');$('cdlg').showModal()}else openPicker(e)};
 $('sq').onclick=openPicker;
 $('sq').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.cp')){e.preventDefault();openPicker(e)}};
 $('teams').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.cp,.cu')){e.preventDefault();e.target.click()}};
@@ -815,7 +791,6 @@ const DICT=`上書保存|Overwrite|덮어쓰기|覆盖保存|覆蓋儲存
 削除|Delete|삭제|删除|刪除
 確定|Confirm|확인|确定|確定
 ニケリスト|Nikke list|니케 목록|妮姬列表|妮姬列表
-キューブリスト|Cube list|큐브 목록|魔方列表|魔方列表
 追加|Add|추가|添加|新增
 名前|Name|이름|名称|名稱
 エクスポート・インポート|Export / Import|내보내기 / 가져오기|导出 / 导入|匯出 / 匯入
@@ -847,8 +822,7 @@ CSVをここに貼り付け|Paste CSV here|여기에 CSV 붙여넣기|在此粘�
 保存|Save|저장|保存|儲存
 編集|Edit|편집|编辑|編輯
 選択を外す|Deselect|선택 해제|取消选择|取消選擇
-★ニケがいません\\nニケリストで★ニケを設定してください|No ★ Nikkes\\nMark Nikkes with ★ in the Nikke list|★ 니케가 없습니다\\n니케 목록에서 ★를 설정하세요|没有★妮姬\\n请在妮姬列表中设置★|沒有★妮姬\\n請在妮姬列表中設定★
-★キューブがありません\\nキューブリストで★キューブを設定してください|No ★ Cubes\\nMark Cubes with ★ in the Cube list|★ 큐브가 없습니다\\n큐브 목록에서 ★를 설정하세요|没有★魔方\\n请在魔方列表中设置★|沒有★魔方\\n請在魔方列表中設定★
+★ニケがいません\nニケリストで★ニケを設定してください|No ★ Nikkes\nMark Nikkes with ★ in the Nikke list|★ 니케가 없습니다\n니케 목록에서 ★를 설정하세요|没有★妮姬\n请在妮姬列表中设置★|沒有★妮姬\n請在妮姬列表中設定★
 ニケを選ぶと、一致する記録が出ます。|Pick Nikkes to find matches.|니케를 선택하면 일치하는 기록이 나옵니다.|选择妮姬后显示匹配记录。|選擇妮姬後顯示符合的紀錄。
 該当する記録はありません。|No matching records.|일치하는 기록이 없습니다.|没有匹配的记录。|沒有符合的紀錄。
 編成を選んで保存すると、ここに並びます。|Saved matches appear here.|저장한 기록이 여기에 표시됩니다.|保存后的记录显示在这里。|儲存的紀錄會顯示在這裡。
@@ -859,9 +833,9 @@ CSVをここに貼り付け|Paste CSV here|여기에 CSV 붙여넣기|在此粘�
 ライト|Light|라이트|浅色|淺色
 ダーク|Dark|다크|深色|深色`;
 const D={};for(const l of DICT.split('\n')){const [j,...v]=l.split('|');D[j.replace('\\n','\n')]=v.map(x=>x.replace('\\n','\n'))}
-const P=[[/^デバフまであと ([\d,]+)$/,['To debuff: $1','디버프까지 $1','距减益还差 $1','距減益還差 $1']],
+const P=[[/^(★\(0,1\).*\n\n)例(\n[\s\S]*)$/,['$1Example$2','$1예시$2','$1示例$2','$1範例$2']],
+[/^デバフまであと ([\d,]+)$/,['To debuff: $1','디버프까지 $1','距减益还差 $1','距減益還差 $1']],
 [/^デバフ解除まであと ([\d,]+)$/,['To clear: $1','디버프 해제까지 $1','距解除还差 $1','距解除還差 $1']],
-[/^キューブ(\d+)$/,['Cube $1','큐브 $1','魔方$1','魔方$1']],
 [/^編成([123])$/,['Team $1','편성 $1','阵容$1','陣容$1']],[/^([123])で開く$/,['Open in $1','$1에서 열기','在$1打开','在$1開啟']],[/^(\d+)体（3RLの大きい順）$/,['$1 (3RL, high to low)','$1명 (3RL 높은 순)','$1名（按3RL从高到低）','$1名（依3RL由高到低）']],
 [/^(\d+)体$/,['$1 Nikkes','$1명','$1名','$1名']],
 [/^(\d+)件 (\d+)勝 (\d+)敗$/,['$1 matches, $2W $3L','$1건 $2승 $3패','$1场 $2胜 $3负','$1場 $2勝 $3敗']],

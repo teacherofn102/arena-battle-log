@@ -273,7 +273,7 @@ html{overflow-y:scroll}
 <table id="rlist"></table>
 <h2>エクスポート・インポート</h2>
 <button id="copy">CSVコピー</button>
-<p><textarea id="pt" rows="5" placeholder="CSVをここに貼り付け" aria-label="CSVをここに貼り付け"></textarea></p>
+<p><textarea id="pt" rows="9" placeholder="★(0,1),レア度,名前,バースト段階,武器種,戦闘タイプ,属性,2RL,2.5RL,3RL,3.5RL,4RL&#10;&#10;例&#10;1,SSR,ヘビスノ,3,SR,火力,水,33.6,61.6,67.2,92.4,100.8&#10;0,SR,アニス,2,RL,防御,鉄,28.4,28.4,42.6,42.6,56.8" aria-label="CSVをここに貼り付け"></textarea></p>
 <button id="pb" disabled>読み込む</button><div id="imp"></div></details></section>
 <section><details id="cbox"><summary><b>キューブリスト</b></summary><table id="clist"></table></details></section>
 
@@ -570,7 +570,7 @@ const toCSV=()=>[CSVHEAD,...sorted().map(n=>{const a=(info[n]||'   ').split(' ')
 function parseCSV(text){
   const out=[];
   text.replace(/^\uFEFF/,'').split(/\r?\n/).forEach((line,i)=>{
-    if(!line.trim()||line.startsWith('★,'))return;
+    if(!line.trim()||/^★[,(\t]/.test(line))return;
     let c=line.split(/[,\t]/).map(x=>x.trim().replace(/^"|"$/g,''));
     if(c.length!==12)throw i+1;
     c=[...c.slice(2),c[1],c[0]];
@@ -859,7 +859,8 @@ CSVをここに貼り付け|Paste CSV here|여기에 CSV 붙여넣기|在此粘�
 ライト|Light|라이트|浅色|淺色
 ダーク|Dark|다크|深色|深色`;
 const D={};for(const l of DICT.split('\n')){const [j,...v]=l.split('|');D[j.replace('\\n','\n')]=v.map(x=>x.replace('\\n','\n'))}
-const P=[[/^デバフまであと ([\d,]+)$/,['To debuff: $1','디버프까지 $1','距减益还差 $1','距減益還差 $1']],
+const P=[[/^(★\(0,1\).*\n\n)例(\n[\s\S]*)$/,['$1Example$2','$1예시$2','$1示例$2','$1範例$2']],
+[/^デバフまであと ([\d,]+)$/,['To debuff: $1','디버프까지 $1','距减益还差 $1','距減益還差 $1']],
 [/^デバフ解除まであと ([\d,]+)$/,['To clear: $1','디버프 해제까지 $1','距解除还差 $1','距解除還差 $1']],
 [/^キューブ(\d+)$/,['Cube $1','큐브 $1','魔方$1','魔方$1']],
 [/^編成([123])$/,['Team $1','편성 $1','阵容$1','陣容$1']],[/^([123])で開く$/,['Open in $1','$1에서 열기','在$1打开','在$1開啟']],[/^(\d+)体（3RLの大きい順）$/,['$1 (3RL, high to low)','$1명 (3RL 높은 순)','$1名（按3RL从高到低）','$1名（依3RL由高到低）']],
